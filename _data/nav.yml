@@ -1,0 +1,8 @@
+- label: "Home"
+  url: "/"
+- label: "Tags"
+  url: "/tags/"
+- label: "About"
+  url: "/about/"
+- label: "Writer"
+  url: "/writer/"

@@ -1,0 +1,66 @@
+name: Reset Git history
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type RESET to replace the default branch history with one commit'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reset-git-history
+  cancel-in-progress: false
+
+jobs:
+  reset-history:
+    name: Reset default branch history
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check confirmation and branch
+        shell: bash
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+
+          if [[ "$CONFIRMATION" != "RESET" ]]; then
+            echo '::error::Type RESET to confirm the history reset.'
+            exit 1
+          fi
+
+          if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "::error::Select the default branch ($DEFAULT_BRANCH) when running this workflow."
+            exit 1
+          fi
+
+      - name: Check out the selected commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Replace history with the current snapshot
+        shell: bash
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+          # Reuse the exact tracked tree, including file modes and submodules.
+          snapshot_tree="$(git rev-parse "${GITHUB_SHA}^{tree}")"
+          new_commit="$(printf 'Reset repository history\n' | git commit-tree "$snapshot_tree")"
+
+          # Refuse to overwrite commits pushed after the workflow was started.
+          git push origin \
+            --force-with-lease="refs/heads/${DEFAULT_BRANCH}:${GITHUB_SHA}" \
+            "${new_commit}:refs/heads/${DEFAULT_BRANCH}"
+
+          echo "Reset $DEFAULT_BRANCH to snapshot $new_commit."

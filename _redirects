@@ -1,0 +1,9 @@
+# Cloudflare Pages serves this file from the generated build output directory.
+# Project settings:
+#   Build command: npm run build:cloudflare
+#   Build output directory: _site
+
+/posts/:id /posts/:id/index.html 200
+/tags /tags/index.html 200
+/about /about/index.html 200
+/writer /writer/index.html 200
